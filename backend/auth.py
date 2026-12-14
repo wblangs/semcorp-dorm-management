@@ -100,6 +100,17 @@ def require_admin(current_user: User = Depends(get_current_user)) -> User:
     return current_user
 
 
+def can_manage_vehicles(user: User) -> bool:
+    return user.role == "admin" or (user.role == "user" and bool(user.can_manage_vehicles))
+
+
+def require_vehicle_manager(current_user: User = Depends(get_current_user)) -> User:
+    """车辆模块管理操作：admin 或被授予「车辆业务管理员」的 user。"""
+    if not can_manage_vehicles(current_user):
+        raise HTTPException(status_code=403, detail="需要车辆业务管理员权限（请联系 admin 在用户管理中开通）")
+    return current_user
+
+
 def require_editor(current_user: User = Depends(get_current_user)) -> User:
     """Allow admin and user roles to mutate data; block read-only (viewer) accounts."""
     if current_user.role not in ("admin", "user"):

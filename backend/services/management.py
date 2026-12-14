@@ -270,6 +270,7 @@ def _serialize_user(user: User) -> dict:
         "dingtalk_userid": user.dingtalk_userid,
         "receive_bill_reminders": user.receive_bill_reminders,
         "receive_vehicle_reminders": user.receive_vehicle_reminders,
+        "can_manage_vehicles": user.can_manage_vehicles,
         "created_at": user.created_at,
         "updated_at": user.updated_at,
     }
@@ -396,6 +397,11 @@ def update_user(user_id: int, payload: UserUpdate, db: Session, operator: str = 
     next_role = payload.role if payload.role is not None else user.role
     next_status = payload.status if payload.status is not None else user.status
     _ensure_role_and_status(next_role, next_status)
+    next_vehicle_manager = (
+        payload.can_manage_vehicles if payload.can_manage_vehicles is not None else user.can_manage_vehicles
+    )
+    if next_vehicle_manager and next_role == "viewer":
+        raise HTTPException(status_code=400, detail="车辆业务管理员需要 user 或 admin 角色，viewer 只读账号不能授予")
     if user.role == "admin" and user.status == "active" and (next_role != "admin" or next_status != "active"):
         if _active_admin_count(db) <= 1:
             raise HTTPException(status_code=400, detail="不能禁用或降级最后一个 active admin")

@@ -102,6 +102,39 @@ class BackendSmokeTest(unittest.TestCase):
         )
         self.assertEqual(next_allocation.status, "active")
 
+    def test_vehicle_manager_permission(self):
+        from backend.auth import require_vehicle_manager
+
+        def make_user(username, role):
+            created = management.create_user(
+                UserCreate(username=username, password="Passw0rd!", role=role), self.db
+            )
+            return self.db.get(User, created["id"])
+
+        admin = make_user("vm_admin", "admin")
+        staff = make_user("vm_staff", "user")
+        viewer = make_user("vm_viewer", "viewer")
+
+        # admin 天然具备；普通 user 默认没有
+        self.assertIs(require_vehicle_manager(admin), admin)
+        with self.assertRaises(HTTPException) as ctx:
+            require_vehicle_manager(staff)
+        self.assertEqual(ctx.exception.status_code, 403)
+
+        # admin 给 user 授予车辆业务管理员后即可操作
+        management.update_user(staff.id, UserUpdate(can_manage_vehicles=True), self.db)
+        self.db.refresh(staff)
+        self.assertIs(require_vehicle_manager(staff), staff)
+        self.assertTrue(management.serialize_user(staff)["can_manage_vehicles"])
+
+        # viewer 只读账号不能授予
+        with self.assertRaises(HTTPException) as ctx:
+            management.update_user(viewer.id, UserUpdate(can_manage_vehicles=True), self.db)
+        self.assertEqual(ctx.exception.status_code, 400)
+        # 已授权的 user 被降为 viewer 时需同时撤销，否则拒绝
+        with self.assertRaises(HTTPException):
+            management.update_user(staff.id, UserUpdate(role="viewer"), self.db)
+
     def test_room_bed_count_cannot_drop_below_active_occupancy(self):
         dorm = management.create_dorm(DormCreate(name="BedGuard", type="House", address="1 Guard St"), self.db)
         room = management.create_room(

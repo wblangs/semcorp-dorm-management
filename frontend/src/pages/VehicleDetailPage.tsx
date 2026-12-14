@@ -53,7 +53,7 @@ export function VehicleDetailPage() {
   const { confirmDialog, promptDialog } = useConfirm();
   const { vehicleId } = useParams();
   const id = Number(vehicleId);
-  const { canEdit, isAdmin } = useAuth();
+  const { canEdit, canManageVehicles: canManage } = useAuth();
   const dictionaries = useDictionaries();
   const [detail, setDetail] = useState<VehicleDetail | null>(null);
   const [dorms, setDorms] = useState<Dorm[]>([]);
@@ -248,19 +248,19 @@ export function VehicleDetailPage() {
         </div>
         <div className="space-y-4 p-4">
           {tab === "drivers" ? (
-            <DriversTab detail={detail} people={people} isAdmin={isAdmin} reload={load} onError={setError} onWarnings={showWarnings} />
+            <DriversTab detail={detail} people={people} canManage={canManage} reload={load} onError={setError} onWarnings={showWarnings} />
           ) : null}
           {tab === "policies" ? (
-            <PoliciesTab detail={detail} isAdmin={isAdmin} reload={load} onError={setError} onWarnings={showWarnings} dictionaries={dictionaries} />
+            <PoliciesTab detail={detail} canManage={canManage} reload={load} onError={setError} onWarnings={showWarnings} dictionaries={dictionaries} />
           ) : null}
           {tab === "maintenances" ? (
-            <MaintenancesTab detail={detail} canEdit={canEdit} isAdmin={isAdmin} reload={load} onError={setError} dictionaries={dictionaries} />
+            <MaintenancesTab detail={detail} canEdit={canEdit} canManage={canManage} reload={load} onError={setError} dictionaries={dictionaries} />
           ) : null}
           {tab === "repairs" ? (
-            <RepairsTab detail={detail} canEdit={canEdit} isAdmin={isAdmin} reload={load} onError={setError} />
+            <RepairsTab detail={detail} canEdit={canEdit} canManage={canManage} reload={load} onError={setError} />
           ) : null}
           {tab === "accidents" ? (
-            <AccidentsTab detail={detail} canEdit={canEdit} isAdmin={isAdmin} reload={load} onError={setError} onWarnings={showWarnings} personMap={personMap} people={people} dictionaries={dictionaries} />
+            <AccidentsTab detail={detail} canEdit={canEdit} canManage={canManage} reload={load} onError={setError} onWarnings={showWarnings} personMap={personMap} people={people} dictionaries={dictionaries} />
           ) : null}
           {tab === "assignments" ? (
             <AssignmentsTab detail={detail} dorms={dorms} dormMap={dormMap} canEdit={canEdit} reload={load} onError={setError} />
@@ -276,14 +276,14 @@ export function VehicleDetailPage() {
 function DriversTab({
   detail,
   people,
-  isAdmin,
+  canManage,
   reload,
   onError,
   onWarnings,
 }: {
   detail: VehicleDetail;
   people: Person[];
-  isAdmin: boolean;
+  canManage: boolean;
   reload: () => Promise<void>;
   onError: (message: string) => void;
   onWarnings: (warnings: string[]) => void;
@@ -321,7 +321,7 @@ function DriversTab({
 
   return (
     <>
-      {isAdmin ? (
+      {canManage ? (
         <form onSubmit={onAdd} className="flex flex-wrap items-end gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
           <FormField label="人员" className="min-w-48">
             <select className={fieldControlClass} value={personId} onChange={(e) => setPersonId(e.target.value)} required>
@@ -344,7 +344,7 @@ function DriversTab({
           <span className="text-xs text-slate-500">每车最多 2 人，主要驾驶人最多 1 人；驾照缺失/过期会警告放行</span>
         </form>
       ) : (
-        <p className="text-xs text-slate-500">挂靠人增减仅 admin 可操作；驾照信息在人员管理页维护。</p>
+        <p className="text-xs text-slate-500">挂靠人增减需车辆业务管理员权限；驾照信息在人员管理页维护。</p>
       )}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -367,7 +367,7 @@ function DriversTab({
               <dt className="text-slate-500">挂靠起始</dt>
               <dd>{driver.start_date ?? "-"}</dd>
             </dl>
-            {isAdmin ? (
+            {canManage ? (
               <button className={`${deleteButtonClass} mt-3`} type="button" onClick={() => void onRemove(driver.id, driver.person?.chinese_name ?? "?")}>
                 解除挂靠
               </button>
@@ -439,14 +439,14 @@ const emptyPolicyForm: PolicyFormState = {
 
 function PoliciesTab({
   detail,
-  isAdmin,
+  canManage,
   reload,
   onError,
   onWarnings,
   dictionaries,
 }: {
   detail: VehicleDetail;
-  isAdmin: boolean;
+  canManage: boolean;
   reload: () => Promise<void>;
   onError: (message: string) => void;
   onWarnings: (warnings: string[]) => void;
@@ -519,17 +519,17 @@ function PoliciesTab({
         </div>
       )}
 
-      {isAdmin ? (
+      {canManage ? (
         <div>
           <button className={primaryButtonClass} type="button" onClick={() => setShowForm((v) => !v)}>
             {showForm ? "收起" : current ? "登记续保" : "登记保单"}
           </button>
         </div>
       ) : (
-        <p className="text-xs text-slate-500">保单登记与续保仅 admin 可操作。</p>
+        <p className="text-xs text-slate-500">保单登记与续保需车辆业务管理员权限。</p>
       )}
 
-      {isAdmin && showForm ? (
+      {canManage && showForm ? (
         <form onSubmit={onSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-4">
           <FormField label="保险公司" required>
             <input className={fieldControlClass} value={form.insurer} onChange={(e) => setForm((f) => ({ ...f, insurer: e.target.value }))} required />
@@ -600,7 +600,7 @@ function PoliciesTab({
           {
             header: "操作",
             cell: (row) =>
-              isAdmin ? (
+              canManage ? (
                 <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button>
               ) : (
                 <span className="text-slate-400">-</span>
@@ -627,14 +627,14 @@ type MaintenanceFormState = {
 function MaintenancesTab({
   detail,
   canEdit,
-  isAdmin,
+  canManage,
   reload,
   onError,
   dictionaries,
 }: {
   detail: VehicleDetail;
   canEdit: boolean;
-  isAdmin: boolean;
+  canManage: boolean;
   reload: () => Promise<void>;
   onError: (message: string) => void;
   dictionaries: ReturnType<typeof useDictionaries>;
@@ -768,7 +768,7 @@ function MaintenancesTab({
           {
             header: "操作",
             cell: (row) =>
-              isAdmin ? (
+              canManage ? (
                 <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button>
               ) : (
                 <span className="text-slate-400">-</span>
@@ -799,13 +799,13 @@ type RepairFormState = {
 function RepairsTab({
   detail,
   canEdit,
-  isAdmin,
+  canManage,
   reload,
   onError,
 }: {
   detail: VehicleDetail;
   canEdit: boolean;
-  isAdmin: boolean;
+  canManage: boolean;
   reload: () => Promise<void>;
   onError: (message: string) => void;
 }) {
@@ -1016,7 +1016,7 @@ function RepairsTab({
             cell: (row) => (
               <div className="flex gap-2">
                 {canEdit ? <button className={editButtonClass} type="button" onClick={() => onEdit(row)}>修改</button> : null}
-                {isAdmin ? <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button> : null}
+                {canManage ? <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button> : null}
               </div>
             ),
           },
@@ -1054,7 +1054,7 @@ type AccidentFormState = {
 function AccidentsTab({
   detail,
   canEdit,
-  isAdmin,
+  canManage,
   reload,
   onError,
   onWarnings,
@@ -1064,7 +1064,7 @@ function AccidentsTab({
 }: {
   detail: VehicleDetail;
   canEdit: boolean;
-  isAdmin: boolean;
+  canManage: boolean;
   reload: () => Promise<void>;
   onError: (message: string) => void;
   onWarnings: (warnings: string[]) => void;
@@ -1312,7 +1312,7 @@ function AccidentsTab({
                 {labelOf(claimStatusOptions, accident.claim_status)}
               </span>
               {canEdit ? <button className={editButtonClass} type="button" onClick={() => onEdit(accident)}>修改</button> : null}
-              {isAdmin ? <button className={deleteButtonClass} type="button" onClick={() => void onDelete(accident)}>删除</button> : null}
+              {canManage ? <button className={deleteButtonClass} type="button" onClick={() => void onDelete(accident)}>删除</button> : null}
             </div>
             <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm md:grid-cols-4">
               <div><p className="text-xs text-slate-400">地点</p><p>{accident.location ?? "-"}</p></div>

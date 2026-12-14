@@ -17,7 +17,7 @@ const GROUPS: { key: keyof VehicleAlertsPayload; title: string; chipClass: strin
 ];
 
 export function VehicleAlertsPage() {
-  const { isAdmin } = useAuth();
+  const { canManageVehicles: canManage } = useAuth();
   const [data, setData] = useState<VehicleAlertsPayload | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -110,7 +110,7 @@ export function VehicleAlertsPage() {
         <h2 className="text-xl font-semibold">车辆提醒</h2>
         <span className="text-sm text-slate-500">共 {total} 项待处理</span>
         <span className="ml-auto" />
-        {isAdmin ? (
+        {canManage ? (
           <button className={secondaryButtonClass} type="button" onClick={() => void onTestSend()}>
             测试钉钉发送
           </button>

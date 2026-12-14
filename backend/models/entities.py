@@ -23,6 +23,9 @@ class User(TimestampSoftDeleteMixin, Base):
     receive_bill_reminders: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     # 是否接收车辆到期钉钉提醒 (与缴费提醒独立，managed on the Users page).
     receive_vehicle_reminders: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    # 车辆业务管理员：可执行车辆模块的管理操作（挂靠人、保单、删除台账等）。
+    # admin 天然具备；需搭配 user 角色（viewer 只读账号不可授予）。
+    can_manage_vehicles: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
 
 
 class Dorm(TimestampSoftDeleteMixin, Base):

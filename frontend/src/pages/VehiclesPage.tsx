@@ -75,7 +75,7 @@ const numOrNull = (value: string) => (value.trim() === "" ? null : Number(value)
 
 export function VehiclesPage() {
   const { confirmDialog } = useConfirm();
-  const { canEdit, isAdmin } = useAuth();
+  const { canEdit, canManageVehicles: canManage } = useAuth();
   const dictionaries = useDictionaries();
   const [rows, setRows] = useState<Vehicle[]>([]);
   const [dorms, setDorms] = useState<Dorm[]>([]);
@@ -509,7 +509,7 @@ export function VehiclesPage() {
                     {canEdit ? (
                       <button className={editButtonClass} type="button" onClick={() => onEdit(row)}>修改</button>
                     ) : null}
-                    {isAdmin ? (
+                    {canManage ? (
                       <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button>
                     ) : null}
                   </div>
