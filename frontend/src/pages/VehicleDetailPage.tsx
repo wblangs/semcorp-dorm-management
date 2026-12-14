@@ -455,32 +455,62 @@ function PoliciesTab({
   const { confirmDialog } = useConfirm();
   const [form, setForm] = useState<PolicyFormState>(emptyPolicyForm);
   const [showForm, setShowForm] = useState(false);
+  // 非空表示正在修改已有保单（更正录入错误），为空表示登记新保单/续保。
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const current = detail.policies.find((policy) => policy.status === "active");
 
+  const closeForm = () => {
+    setEditingId(null);
+    setForm(emptyPolicyForm);
+    setShowForm(false);
+  };
+
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    const payload = {
+      insurer: form.insurer.trim(),
+      policy_number: form.policy_number.trim() || null,
+      coverage_type: form.coverage_type || null,
+      coverage_amount: numOrNull(form.coverage_amount),
+      deductible: numOrNull(form.deductible),
+      premium: numOrNull(form.premium),
+      premium_cycle: form.premium_cycle.trim() || null,
+      start_date: form.start_date,
+      end_date: form.end_date,
+      attachment_note: form.attachment_note.trim() || null,
+      note: form.note.trim() || null,
+    };
     try {
-      const result = await api.createVehiclePolicy(detail.vehicle.id, {
-        insurer: form.insurer.trim(),
-        policy_number: form.policy_number.trim() || null,
-        coverage_type: form.coverage_type || null,
-        coverage_amount: numOrNull(form.coverage_amount),
-        deductible: numOrNull(form.deductible),
-        premium: numOrNull(form.premium),
-        premium_cycle: form.premium_cycle.trim() || null,
-        start_date: form.start_date,
-        end_date: form.end_date,
-        attachment_note: form.attachment_note.trim() || null,
-        note: form.note.trim() || null,
-      });
-      onWarnings(result.warnings);
-      setForm(emptyPolicyForm);
-      setShowForm(false);
+      if (editingId) {
+        await api.updateVehiclePolicy(editingId, payload);
+      } else {
+        const result = await api.createVehiclePolicy(detail.vehicle.id, payload);
+        onWarnings(result.warnings);
+      }
+      closeForm();
       await reload();
     } catch (err) {
       onError((err as Error).message);
     }
+  };
+
+  const onEdit = (policy: InsurancePolicy) => {
+    setEditingId(policy.id);
+    setShowForm(true);
+    setForm({
+      insurer: policy.insurer,
+      policy_number: policy.policy_number ?? "",
+      coverage_type: policy.coverage_type ?? "",
+      coverage_amount: policy.coverage_amount != null ? String(policy.coverage_amount) : "",
+      deductible: policy.deductible != null ? String(policy.deductible) : "",
+      premium: policy.premium != null ? String(policy.premium) : "",
+      premium_cycle: policy.premium_cycle ?? "",
+      start_date: policy.start_date,
+      end_date: policy.end_date,
+      attachment_note: policy.attachment_note ?? "",
+      note: policy.note ?? "",
+    });
   };
 
   const onDelete = async (policy: InsurancePolicy) => {
@@ -501,6 +531,9 @@ function PoliciesTab({
             <h4 className="text-sm font-semibold text-slate-800">当前保单</h4>
             <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">生效中</span>
             <span className="ml-auto text-xs text-slate-500">登记续保后本张自动转为「已到期」</span>
+            {canManage ? (
+              <button className={editButtonClass} type="button" onClick={() => onEdit(current)}>修改</button>
+            ) : null}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
             <div><p className="text-xs text-slate-400">保险公司</p><p className="font-medium">{current.insurer}</p></div>
@@ -521,8 +554,17 @@ function PoliciesTab({
 
       {canManage ? (
         <div>
-          <button className={primaryButtonClass} type="button" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? "收起" : current ? "登记续保" : "登记保单"}
+          <button
+            className={primaryButtonClass}
+            type="button"
+            onClick={() => {
+              const wasEditing = editingId !== null;
+              setEditingId(null);
+              setForm(emptyPolicyForm);
+              setShowForm((v) => !v || wasEditing);
+            }}
+          >
+            {showForm && !editingId ? "收起" : current ? "登记续保" : "登记保单"}
           </button>
         </div>
       ) : (
@@ -531,6 +573,9 @@ function PoliciesTab({
 
       {canManage && showForm ? (
         <form onSubmit={onSubmit} className="grid grid-cols-1 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 md:grid-cols-4">
+          {editingId ? (
+            <p className="text-sm font-semibold text-indigo-700 md:col-span-4">正在修改保单（更正录入信息，不会产生新的续保记录）</p>
+          ) : null}
           <FormField label="保险公司" required>
             <input className={fieldControlClass} value={form.insurer} onChange={(e) => setForm((f) => ({ ...f, insurer: e.target.value }))} required />
           </FormField>
@@ -570,8 +615,12 @@ function PoliciesTab({
             <input className={fieldControlClass} value={form.note} onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))} />
           </FormField>
           <div className="flex items-end gap-2 md:col-span-4">
-            <button className={primaryButtonClass} type="submit">保存保单</button>
-            <span className="text-xs text-slate-500">保存后旧保单自动转为「已到期」，承保驾驶人按当前挂靠人快照记录</span>
+            <button className={primaryButtonClass} type="submit">{editingId ? "保存修改" : "保存保单"}</button>
+            {editingId ? (
+              <button className={secondaryButtonClass} type="button" onClick={closeForm}>取消</button>
+            ) : (
+              <span className="text-xs text-slate-500">保存后旧保单自动转为「已到期」，承保驾驶人按当前挂靠人快照记录</span>
+            )}
           </div>
         </form>
       ) : null}
@@ -601,7 +650,10 @@ function PoliciesTab({
             header: "操作",
             cell: (row) =>
               canManage ? (
-                <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button>
+                <div className="flex gap-2">
+                  <button className={editButtonClass} type="button" onClick={() => onEdit(row)}>修改</button>
+                  <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button>
+                </div>
               ) : (
                 <span className="text-slate-400">-</span>
               ),
@@ -651,6 +703,7 @@ function MaintenancesTab({
   };
   const [form, setForm] = useState<MaintenanceFormState>(emptyMaintenanceForm);
   const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const toggleItem = (value: string) => {
     setForm((f) => ({
@@ -659,26 +712,52 @@ function MaintenancesTab({
     }));
   };
 
+  const closeForm = () => {
+    setEditingId(null);
+    setForm(emptyMaintenanceForm);
+    setShowForm(false);
+  };
+
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
+    // 下次到期留空 → 后端按保养日期/里程 + 间隔重新推算（新增和修改一致）。
+    const payload = {
+      maintenance_date: form.maintenance_date,
+      odometer: numOrNull(form.odometer),
+      items: form.items.join("，") || null,
+      vendor: form.vendor.trim() || null,
+      cost: numOrNull(form.cost),
+      invoice_no: form.invoice_no.trim() || null,
+      next_due_date: null,
+      next_due_mileage: null,
+      note: form.note.trim() || null,
+    };
     try {
-      await api.createVehicleMaintenance(detail.vehicle.id, {
-        maintenance_date: form.maintenance_date,
-        odometer: numOrNull(form.odometer),
-        items: form.items.join("，") || null,
-        vendor: form.vendor.trim() || null,
-        cost: numOrNull(form.cost),
-        invoice_no: form.invoice_no.trim() || null,
-        next_due_date: null,
-        next_due_mileage: null,
-        note: form.note.trim() || null,
-      });
-      setForm(emptyMaintenanceForm);
-      setShowForm(false);
+      if (editingId) {
+        await api.updateVehicleMaintenance(editingId, payload);
+      } else {
+        await api.createVehicleMaintenance(detail.vehicle.id, payload);
+      }
+      closeForm();
       await reload();
     } catch (err) {
       onError((err as Error).message);
     }
+  };
+
+  const onEdit = (row: VehicleMaintenance) => {
+    setEditingId(row.id);
+    setShowForm(true);
+    setForm({
+      maintenance_date: row.maintenance_date,
+      odometer: row.odometer != null ? String(row.odometer) : "",
+      // 录入时用中文逗号拼接；兼容手工数据里的英文逗号/顿号。
+      items: row.items ? row.items.split(/[，,、]/).map((s) => s.trim()).filter(Boolean) : [],
+      vendor: row.vendor ?? "",
+      cost: row.cost != null ? String(row.cost) : "",
+      invoice_no: row.invoice_no ?? "",
+      note: row.note ?? "",
+    });
   };
 
   const onDelete = async (row: VehicleMaintenance) => {
@@ -695,8 +774,17 @@ function MaintenancesTab({
     <>
       {canEdit ? (
         <div className="flex items-center gap-3">
-          <button className={primaryButtonClass} type="button" onClick={() => setShowForm((v) => !v)}>
-            {showForm ? "收起" : "新增保养"}
+          <button
+            className={primaryButtonClass}
+            type="button"
+            onClick={() => {
+              const wasEditing = editingId !== null;
+              setEditingId(null);
+              setForm(emptyMaintenanceForm);
+              setShowForm((v) => !v || wasEditing);
+            }}
+          >
+            {showForm && !editingId ? "收起" : "新增保养"}
           </button>
           <span className="text-xs text-slate-500">
             保存后按「保养日期 + {detail.vehicle.effective_interval_months} 个月 / 里程 + {detail.vehicle.effective_interval_miles.toLocaleString()} mi」自动推算下次到期，并回写车辆里程
@@ -706,6 +794,9 @@ function MaintenancesTab({
 
       {canEdit && showForm ? (
         <form onSubmit={onSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
+          {editingId ? (
+            <p className="text-sm font-semibold text-indigo-700">正在修改保养记录（保存后重新推算下次到期）</p>
+          ) : null}
           <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
             <FormField label="保养日期" required>
               <input className={fieldControlClass} type="date" value={form.maintenance_date} onChange={(e) => setForm((f) => ({ ...f, maintenance_date: e.target.value }))} required />
@@ -745,7 +836,10 @@ function MaintenancesTab({
               ))}
             </div>
           </div>
-          <button className={primaryButtonClass} type="submit">保存保养记录</button>
+          <div className="flex gap-2">
+            <button className={primaryButtonClass} type="submit">{editingId ? "保存修改" : "保存保养记录"}</button>
+            {editingId ? <button className={secondaryButtonClass} type="button" onClick={closeForm}>取消</button> : null}
+          </div>
         </form>
       ) : null}
 
@@ -768,8 +862,11 @@ function MaintenancesTab({
           {
             header: "操作",
             cell: (row) =>
-              canManage ? (
-                <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button>
+              canEdit || canManage ? (
+                <div className="flex gap-2">
+                  {canEdit ? <button className={editButtonClass} type="button" onClick={() => onEdit(row)}>修改</button> : null}
+                  {canManage ? <button className={deleteButtonClass} type="button" onClick={() => void onDelete(row)}>删除</button> : null}
+                </div>
               ) : (
                 <span className="text-slate-400">-</span>
               ),
