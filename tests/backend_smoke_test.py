@@ -292,10 +292,12 @@ class BackendSmokeTest(unittest.TestCase):
 
         from backend.schemas import (
             InsurancePolicyCreate,
+            InsurancePolicyUpdate,
             PersonLicenseUpsert,
             VehicleAssign,
             VehicleDriverCreate,
             VehicleMaintenanceCreate,
+            VehicleMaintenanceUpdate,
             VehicleRepairCreate,
             VehicleRepairUpdate,
         )
@@ -355,6 +357,16 @@ class BackendSmokeTest(unittest.TestCase):
         self.assertEqual(detail["vehicle"]["insurance_expire_date"], date(2027, 9, 9))
         statuses = {p["id"]: p["status"] for p in detail["policies"]}
         self.assertEqual(statuses[p1["policy"]["id"]], "expired")
+        # 修改保单: 补录保单号、更正到期日 → 缓存同步，状态不变。
+        management.update_vehicle_policy(
+            p2["policy"]["id"],
+            InsurancePolicyUpdate(policy_number="PG-001", end_date=date(2027, 9, 30)),
+            self.db,
+        )
+        detail = management.get_vehicle_detail(vehicle_id, self.db)
+        self.assertEqual(detail["vehicle"]["insurance_expire_date"], date(2027, 9, 30))
+        edited = next(p for p in detail["policies"] if p["id"] == p2["policy"]["id"])
+        self.assertEqual((edited["policy_number"], edited["status"]), ("PG-001", "active"))
         # 删除生效保单 → 缓存清空（删除路径也刷新）。
         management.delete_vehicle_policy(p2["policy"]["id"], self.db)
         detail = management.get_vehicle_detail(vehicle_id, self.db)
@@ -371,6 +383,19 @@ class BackendSmokeTest(unittest.TestCase):
         detail = management.get_vehicle_detail(vehicle_id, self.db)
         self.assertEqual(detail["vehicle"]["odometer"], 50000)
         self.assertEqual(detail["vehicle"]["maintenance_due_date"], date(2026, 8, 28))
+        # 修改保养: 更正日期/里程且到期留空 → 重新推算并回写车辆里程。
+        management.update_vehicle_maintenance(
+            maintenance.id,
+            VehicleMaintenanceUpdate(
+                maintenance_date=date(2026, 3, 10), odometer=50500, next_due_date=None, next_due_mileage=None
+            ),
+            self.db,
+        )
+        detail = management.get_vehicle_detail(vehicle_id, self.db)
+        self.assertEqual(detail["maintenances"][0]["next_due_date"], date(2026, 9, 10))
+        self.assertEqual(detail["maintenances"][0]["next_due_mileage"], 55500)
+        self.assertEqual(detail["vehicle"]["odometer"], 50500)
+        self.assertEqual(detail["vehicle"]["maintenance_due_date"], date(2026, 9, 10))
 
         # 修理联动: 在修且影响用车 → in_repair；结单 → available；手工 disabled 优先。
         repair = management.create_vehicle_repair(

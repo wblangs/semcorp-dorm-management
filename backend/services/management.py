@@ -1946,6 +1946,22 @@ def update_vehicle_maintenance(maintenance_id: int, payload: VehicleMaintenanceU
     before = _model_data(maintenance)
     for key, value in values.items():
         setattr(maintenance, key, value)
+    # 与新增一致：下次到期显式传空（或改了日期/里程却没给到期值）时按间隔重新推算，
+    # 否则改了保养日期后旧的到期日会残留。
+    vehicle = _get_active(db, Vehicle, maintenance.vehicle_id)
+    if vehicle:
+        interval_miles, interval_months = _vehicle_intervals(vehicle, db)
+        if values.get("next_due_date") is None and (
+            "next_due_date" in values or "maintenance_date" in values
+        ):
+            maintenance.next_due_date = _add_months(maintenance.maintenance_date, interval_months)
+        if values.get("next_due_mileage") is None and ("next_due_mileage" in values or "odometer" in values):
+            maintenance.next_due_mileage = (
+                maintenance.odometer + interval_miles if maintenance.odometer is not None else None
+            )
+        if maintenance.odometer is not None and (vehicle.odometer is None or maintenance.odometer > vehicle.odometer):
+            vehicle.odometer = maintenance.odometer
+            vehicle.odometer_updated_on = maintenance.maintenance_date
     db.flush()
     refresh_vehicle_caches(db, maintenance.vehicle_id)
     _audit(
