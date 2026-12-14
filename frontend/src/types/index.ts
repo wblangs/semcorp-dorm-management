@@ -390,6 +390,7 @@ export type User = {
   dingtalk_userid: string | null;
   receive_bill_reminders: boolean;
   receive_vehicle_reminders: boolean;
+  can_manage_vehicles: boolean;
   created_at: string | null;
   updated_at: string | null;
 };

@@ -3,7 +3,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
 
-from backend.auth import get_current_user, require_admin, require_editor
+from backend.auth import get_current_user, require_admin, require_editor, require_vehicle_manager
 from backend.database.session import get_db
 from backend.models import User
 from backend.schemas import (
@@ -429,7 +429,7 @@ def run_vehicle_reminders(db: Session = Depends(get_db), current_user: User = De
 
 
 @router.post("/vehicles/reminders/test")
-def send_vehicle_test_message(db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def send_vehicle_test_message(db: Session = Depends(get_db), current_user: User = Depends(require_vehicle_manager)):
     _ = current_user
     return management.send_vehicle_test_message(db)
 
@@ -460,7 +460,7 @@ def update_vehicle(
 
 
 @router.delete("/vehicles/{vehicle_id}")
-def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
+def delete_vehicle(vehicle_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_vehicle_manager)):
     return management.delete_vehicle(vehicle_id, db, operator=current_user.username)
 
 
@@ -492,7 +492,7 @@ def assign_vehicle(
     return management.assign_vehicle(vehicle_id, payload, db, operator=current_user.username)
 
 
-# 挂靠人增减仅 admin（权限矩阵 §7）。
+# 挂靠人增减：车辆业务管理员（权限矩阵 §7）。
 @router.get("/vehicles/{vehicle_id}/drivers")
 def list_vehicle_drivers(
     vehicle_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
@@ -506,7 +506,7 @@ def add_vehicle_driver(
     vehicle_id: int,
     payload: VehicleDriverCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_vehicle_manager),
 ):
     return management.add_vehicle_driver(vehicle_id, payload, db, operator=current_user.username)
 
@@ -516,14 +516,14 @@ def update_vehicle_driver(
     driver_id: int,
     payload: VehicleDriverUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_vehicle_manager),
 ):
     return management.update_vehicle_driver(driver_id, payload, db, operator=current_user.username)
 
 
 @router.delete("/vehicle-drivers/{driver_id}")
 def remove_vehicle_driver(
-    driver_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+    driver_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_vehicle_manager)
 ):
     return management.remove_vehicle_driver(driver_id, db, operator=current_user.username)
 
@@ -554,7 +554,7 @@ def upsert_person_license(
     return management.upsert_person_license(payload, db, operator=current_user.username)
 
 
-# 保单管理仅 admin（权限矩阵 §7）。
+# 保单管理：车辆业务管理员（权限矩阵 §7）。
 @router.get("/vehicles/{vehicle_id}/policies")
 def list_vehicle_policies(
     vehicle_id: int, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)
@@ -568,7 +568,7 @@ def create_vehicle_policy(
     vehicle_id: int,
     payload: InsurancePolicyCreate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_vehicle_manager),
 ):
     return management.create_vehicle_policy(vehicle_id, payload, db, operator=current_user.username)
 
@@ -578,14 +578,14 @@ def update_vehicle_policy(
     policy_id: int,
     payload: InsurancePolicyUpdate,
     db: Session = Depends(get_db),
-    current_user: User = Depends(require_admin),
+    current_user: User = Depends(require_vehicle_manager),
 ):
     return management.update_vehicle_policy(policy_id, payload, db, operator=current_user.username)
 
 
 @router.delete("/insurance-policies/{policy_id}")
 def delete_vehicle_policy(
-    policy_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+    policy_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_vehicle_manager)
 ):
     return management.delete_vehicle_policy(policy_id, db, operator=current_user.username)
 
@@ -620,7 +620,7 @@ def update_vehicle_maintenance(
 
 @router.delete("/vehicle-maintenances/{maintenance_id}")
 def delete_vehicle_maintenance(
-    maintenance_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+    maintenance_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_vehicle_manager)
 ):
     return management.delete_vehicle_maintenance(maintenance_id, db, operator=current_user.username)
 
@@ -655,7 +655,7 @@ def update_vehicle_repair(
 
 @router.delete("/vehicle-repairs/{repair_id}")
 def delete_vehicle_repair(
-    repair_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+    repair_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_vehicle_manager)
 ):
     return management.delete_vehicle_repair(repair_id, db, operator=current_user.username)
 
@@ -690,7 +690,7 @@ def update_vehicle_accident(
 
 @router.delete("/vehicle-accidents/{accident_id}")
 def delete_vehicle_accident(
-    accident_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_admin)
+    accident_id: int, db: Session = Depends(get_db), current_user: User = Depends(require_vehicle_manager)
 ):
     return management.delete_vehicle_accident(accident_id, db, operator=current_user.username)
 

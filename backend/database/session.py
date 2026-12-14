@@ -113,6 +113,8 @@ def run_lightweight_migrations() -> None:
                 safe_add_column(conn, "ALTER TABLE users ADD COLUMN receive_bill_reminders BOOLEAN DEFAULT 0 NOT NULL")
             if "receive_vehicle_reminders" not in user_columns:
                 safe_add_column(conn, "ALTER TABLE users ADD COLUMN receive_vehicle_reminders BOOLEAN DEFAULT 0 NOT NULL")
+            if "can_manage_vehicles" not in user_columns:
+                safe_add_column(conn, "ALTER TABLE users ADD COLUMN can_manage_vehicles BOOLEAN DEFAULT 0 NOT NULL")
 
         stay_table_exists = conn.execute(
             text("SELECT name FROM sqlite_master WHERE type='table' AND name='stays'")

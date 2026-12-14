@@ -393,6 +393,7 @@ class UserUpdate(BaseModel):
     dingtalk_userid: Optional[str] = None
     receive_bill_reminders: Optional[bool] = None
     receive_vehicle_reminders: Optional[bool] = None
+    can_manage_vehicles: Optional[bool] = None
 
 
 class DingTalkLoginRequest(BaseModel):

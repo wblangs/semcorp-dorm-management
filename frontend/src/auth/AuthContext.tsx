@@ -11,6 +11,8 @@ type AuthContextValue = {
   isAdmin: boolean;
   /** True for admin and user roles; false for read-only viewers. Gate all edit UI on this. */
   canEdit: boolean;
+  /** 车辆模块管理操作：admin，或被授予车辆业务管理员的 user */
+  canManageVehicles: boolean;
   login: (username: string, password: string) => Promise<void>;
   loginWithDingtalk: (authCode: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -58,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       loading,
       isAdmin: user?.role === "admin",
       canEdit: user?.role === "admin" || user?.role === "user",
+      canManageVehicles: user?.role === "admin" || (user?.role === "user" && Boolean(user?.can_manage_vehicles)),
       login: async (username: string, password: string) => {
         const result = await api.login({ username, password });
         setAuthToken(result.token);

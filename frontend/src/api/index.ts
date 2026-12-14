@@ -95,6 +95,7 @@ export const api = {
       dingtalk_userid?: string | null;
       receive_bill_reminders?: boolean;
       receive_vehicle_reminders?: boolean;
+      can_manage_vehicles?: boolean;
     },
   ) => apiRequest<User>(`/api/users/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
   deleteUser: (id: number) => apiRequest<{ deleted: boolean }>(`/api/users/${id}`, { method: "DELETE" }),
